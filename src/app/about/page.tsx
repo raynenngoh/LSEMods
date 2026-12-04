@@ -7,19 +7,16 @@ const POLICY = [
   {
     title: "No accounts",
     body: "You never sign up or log in. We keep nothing personal on a server.",
-    tone: "grades-fact-entered",
     icon: ServerOff,
   },
   {
     title: "Stays in your browser",
     body: "Your plan and marks are saved on this device only. Use Export in Course Builder to back them up.",
-    tone: "grades-fact-later",
     icon: HardDrive,
   },
   {
     title: "Comments are opt-in",
     body: "Course comments use Disqus. They load only after you press Load Comments.",
-    tone: "grades-fact-needed",
     icon: MessageSquare,
   },
 ] as const;
@@ -73,22 +70,26 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
-          {POLICY.map(({ title, body, tone, icon: Icon }, index) => (
+        <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          {POLICY.map(({ title, body, icon: Icon }, index) => (
             <li
               key={title}
-              className={`${tone} flex flex-col rounded-[var(--radius-inner)] p-3.5`}
+              className="flex flex-col rounded-[var(--radius-inner)] bg-lilac p-4"
             >
               <div className="flex items-center gap-2">
-                <span className="font-data text-xs font-bold tabular-nums opacity-70">
+                <span className="font-data text-xs font-bold tabular-nums text-indigo">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <Icon className="size-4 opacity-80" aria-hidden strokeWidth={2} />
+                <Icon
+                  className="size-4 text-indigo"
+                  aria-hidden
+                  strokeWidth={2}
+                />
               </div>
-              <h3 className="mt-2 font-display text-base font-bold leading-snug">
+              <h3 className="mt-3 font-display text-base font-bold leading-snug text-night">
                 {title}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed">{body}</p>
+              <p className="mt-1 text-sm leading-snug text-text-2">{body}</p>
             </li>
           ))}
         </ol>
