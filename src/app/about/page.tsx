@@ -1,24 +1,24 @@
 import Link from "next/link";
-import { BookOpen, ExternalLink, MessageSquare, Shield } from "lucide-react";
+import { HardDrive, MessageSquare, ServerOff } from "lucide-react";
 
 export const metadata = { title: "About" };
 
-const PILLARS = [
+const POLICY = [
   {
-    title: "Local only",
-    body: "No accounts, no database, nothing personal stored on a server.",
+    title: "No accounts",
+    body: "You never sign up or log in. We keep nothing personal on a server.",
     tone: "grades-fact-entered",
-    icon: Shield,
+    icon: ServerOff,
   },
   {
-    title: "Your browser",
-    body: "Degree plans and marks stay on this device. Export from Course Builder for a backup.",
+    title: "Stays in your browser",
+    body: "Your plan and marks are saved on this device only. Use Export in Course Builder to back them up.",
     tone: "grades-fact-later",
-    icon: BookOpen,
+    icon: HardDrive,
   },
   {
-    title: "Opt-in comments",
-    body: "Course comments run on Disqus and load only after you choose to.",
+    title: "Comments are opt-in",
+    body: "Course comments use Disqus. They load only after you press Load Comments.",
     tone: "grades-fact-needed",
     icon: MessageSquare,
   },
@@ -35,8 +35,9 @@ export default function AboutPage() {
           About LSEmods
         </h1>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
-          Built by students for picking modules. Not affiliated with, endorsed by,
-          or connected to the London School of Economics and Political Science.
+          A student-built course planner for picking LSE modules. Not affiliated
+          with, endorsed by, or connected to the London School of Economics and
+          Political Science.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <Link
@@ -54,55 +55,59 @@ export default function AboutPage() {
         </div>
       </header>
 
-      <section className="rounded-[var(--radius)] border border-line bg-surface p-4 sm:p-5">
-        <h2 className="font-display text-lg font-bold text-night">Where the data comes from</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          We pull course and programme details offline from the public LSE Calendar
-          and ship them as static JSON. Always check the{" "}
+      <section
+        aria-labelledby="data-policy-heading"
+        className="rounded-[var(--radius)] border border-line bg-surface p-4 sm:p-5"
+      >
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div>
+            <p className="font-data text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo">
+              Privacy
+            </p>
+            <h2
+              id="data-policy-heading"
+              className="mt-1 font-display text-xl font-bold tracking-tight text-night"
+            >
+              Our data policy
+            </h2>
+          </div>
+          <p className="max-w-sm text-sm leading-snug text-muted sm:text-right">
+            Three things to know.
+          </p>
+        </div>
+
+        <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
+          {POLICY.map(({ title, body, tone, icon: Icon }, index) => (
+            <li
+              key={title}
+              className={`${tone} flex flex-col rounded-[var(--radius-inner)] p-3.5`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="font-data text-xs font-bold tabular-nums opacity-70">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <Icon className="size-4 opacity-80" aria-hidden strokeWidth={2} />
+              </div>
+              <h3 className="mt-2 font-display text-base font-bold leading-snug">
+                {title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed">{body}</p>
+            </li>
+          ))}
+        </ol>
+
+        <p className="mt-4 text-sm leading-relaxed text-muted">
+          Always confirm modules on the{" "}
           <a
             href="https://www.lse.ac.uk/resources/calendar"
             className="font-semibold text-violet underline underline-offset-2 hover:text-indigo"
             target="_blank"
             rel="noreferrer"
           >
-            official Calendar
-          </a>{" "}
-          before you finalise modules.
+            official LSE Calendar
+          </a>
+          .
         </p>
-      </section>
-
-      <section>
-        <h2 className="font-display text-lg font-bold text-night">How we treat your data</h2>
-        <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
-          {PILLARS.map(({ title, body, tone, icon: Icon }) => (
-            <li
-              key={title}
-              className={`${tone} rounded-[var(--radius-inner)] p-3.5`}
-            >
-              <Icon className="size-4 opacity-80" aria-hidden strokeWidth={2} />
-              <h3 className="mt-2 font-display text-base font-bold">{title}</h3>
-              <p className="mt-1 text-sm leading-snug opacity-85">{body}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-[var(--radius)] border border-line bg-lilac-deep p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <h2 className="font-display text-base font-bold text-night">Open sources</h2>
-          <p className="mt-1 text-sm text-muted">
-            Catalogue work builds on the upstream LSEMods project.
-          </p>
-        </div>
-        <a
-          href="https://github.com/lyon-9498/LSEMods"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-surface px-4 text-sm font-semibold text-indigo hover:bg-lilac"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink className="size-4" aria-hidden strokeWidth={2} />
-          lyon-9498/LSEMods
-        </a>
       </section>
     </div>
   );
