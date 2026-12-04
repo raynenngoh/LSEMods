@@ -17,14 +17,8 @@ export type HonoursTarget = "First" | "2:1" | "2:2";
 export type TargetClass = HonoursTarget | "Third" | "Pass" | "Fail";
 
 export const CLASS_ORDER: ClassName[] = ["First", "2:1", "2:2", "Third", "Pass"];
-export const TARGET_OPTIONS: TargetClass[] = [
-  "First",
-  "2:1",
-  "2:2",
-  "Third",
-  "Pass",
-  "Fail",
-];
+/** Selectable aims in the Grade tracker (Pass / Fail stay in analyse output only). */
+export const TARGET_OPTIONS: TargetClass[] = ["First", "2:1", "2:2", "Third"];
 
 export const FIRST_CLASS_MARK = 70;
 export const UPPER_MARK = 60;
@@ -418,8 +412,30 @@ export function targetLabel(cls: TargetClass | ClassName): string {
 }
 
 export function statusLabel(status: TargetResult["status"]): string {
-  if (status === "secured") return "Already secured";
+  if (status === "secured") return "Still possible";
   if (status === "possible") return "Still possible";
+  return "Out of reach";
+}
+
+/** Presentation-only status for the Grade tracker pill (does not change maths). */
+export type DisplayStatus = "possible" | "tight" | "out_of_reach";
+
+export function displayStatus(t: TargetResult): DisplayStatus {
+  if (t.status === "out_of_reach") return "out_of_reach";
+  if (t.status === "secured") return "possible";
+  if (
+    t.routeAggAverage != null &&
+    t.threshold != null &&
+    t.routeAggAverage >= t.threshold
+  ) {
+    return "tight";
+  }
+  return "possible";
+}
+
+export function displayStatusLabel(status: DisplayStatus): string {
+  if (status === "possible") return "Still possible";
+  if (status === "tight") return "Getting tight";
   return "Out of reach";
 }
 

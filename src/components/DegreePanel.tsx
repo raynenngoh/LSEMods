@@ -1118,8 +1118,19 @@ function PickerList({
   const filtered = q
     ? rest.filter((r) => r.code.toLowerCase().includes(q) || (r.title ?? "").toLowerCase().includes(q))
     : rest;
+  // Filled slots stay collapsed (chosen course + Change). Open leftovers only via Change / Choose.
   const listOpen = expanded || (!done && !deferredNote);
   const long = rest.length > LONG_LIST;
+
+  // After a pick fills the slot, hide the leftover "Slot full" rows (no extra Done click).
+  // Change still works: it sets expanded while done stays true, so this effect does not re-run.
+  useEffect(() => {
+    if (!done) return;
+    setExpanded(false);
+    setQuery("");
+    setShowHidden(false);
+    setShowExceptional(false);
+  }, [done]);
 
   const chosen =
     here.length > 0 ? (

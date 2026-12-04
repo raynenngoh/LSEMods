@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import {
   analyse,
+  displayStatus,
+  displayStatusLabel,
   marksFor,
   parseMarkInput,
   schemeForYears,
-  statusLabel,
   TARGET_OPTIONS,
   targetLabel,
+  type DisplayStatus,
   type GradeCourse,
   type TargetClass,
   type TargetResult,
@@ -33,7 +35,8 @@ function TargetClassSegment({
   labelledBy: string;
 }) {
   const groupRef = useRef<HTMLDivElement>(null);
-  const index = Math.max(0, TARGET_OPTIONS.indexOf(value));
+  const safeValue = TARGET_OPTIONS.includes(value) ? value : "First";
+  const index = Math.max(0, TARGET_OPTIONS.indexOf(safeValue));
   const count = TARGET_OPTIONS.length;
 
   const select = (next: TargetClass) => {
@@ -72,17 +75,16 @@ function TargetClassSegment({
       ref={groupRef}
       role="radiogroup"
       aria-labelledby={labelledBy}
-      className="relative grid w-full grid-cols-3 gap-1 rounded-[var(--radius-control)] border border-line bg-lilac-deep p-1 md:grid-cols-6 md:gap-0"
+      className="relative grid w-full grid-cols-2 gap-1 rounded-[var(--radius-control)] border border-line bg-lilac-deep p-1 sm:grid-cols-4 sm:gap-0"
       onKeyDown={onKeyDown}
     >
-      {/* Desktop sliding thumb; mobile uses per-cell mint fill instead */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc((100%-0.5rem)/6)] rounded-[calc(var(--radius-control)-4px)] bg-mint shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block"
+        className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc((100%-0.5rem)/4)] rounded-[calc(var(--radius-control)-4px)] bg-mint shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:block"
         style={{ transform: `translateX(${index * 100}%)` }}
       />
       {TARGET_OPTIONS.map((cls) => {
-        const active = cls === value;
+        const active = cls === safeValue;
         return (
           <button
             key={cls}
@@ -94,8 +96,8 @@ function TargetClassSegment({
             className={cn(
               "relative z-10 min-h-11 rounded-[calc(var(--radius-control)-4px)] px-1.5 text-sm font-semibold transition-colors duration-200 motion-reduce:transition-none",
               active
-                ? "bg-mint text-night md:bg-transparent"
-                : "text-muted hover:bg-lilac hover:text-night md:hover:bg-transparent md:hover:text-night",
+                ? "bg-mint text-night sm:bg-transparent"
+                : "text-muted hover:bg-lilac hover:text-night sm:hover:bg-transparent sm:hover:text-night",
             )}
             onClick={() => select(cls)}
           >
@@ -107,187 +109,85 @@ function TargetClassSegment({
   );
 }
 
-function AimOption({
-  label,
-  headline,
-  detail,
-}: {
-  label?: string;
-  headline: string;
-  detail?: string;
-}) {
-  return (
-    <div className="min-w-0">
-      {label ? <p className="text-xs font-medium text-muted">{label}</p> : null}
-      <p
-        className={cn(
-          "text-base font-semibold leading-snug text-night",
-          label ? "mt-1" : null,
-        )}
-      >
-        {headline}
-      </p>
-      {detail ? <p className="mt-1 text-sm leading-relaxed text-muted">{detail}</p> : null}
-    </div>
-  );
+function shortTargetLabel(cls: TargetClass): string {
+  return cls;
 }
 
-function targetStatusNote(t: TargetResult): string | null {
-  if (t.note && (t.cls === "Pass" || t.cls === "Fail")) return t.note;
-  if (t.status === "secured") {
-    return "You've already got enough scores at this level, subject to fail penalties.";
+function statusPillClass(status: DisplayStatus): string {
+  if (status === "possible") {
+    return "border-status-plan-border bg-mint text-night";
   }
-  if (t.status === "out_of_reach") {
-    return "Not reachable with the scores left, even if everything remaining is 100.";
+  if (status === "tight") {
+    return "border-status-check-border bg-marigold text-night";
   }
+  return "border-line-strong bg-lilac text-muted";
+}
+
+function yearPoolCount(courses: GradeCourse[], year: number): number {
+  return courses
+    .filter((c) => c.year === year)
+    .reduce((n, c) => n + marksFor(c.units), 0);
+}
+
+function fyaBandCopy(fya: number): string {
+  if (fya >= 70) return "First range (70+)";
+  if (fya >= 60) return "Upper second range (60+)";
+  if (fya >= 50) return "Lower second range (50+)";
+  if (fya >= 40) return "Third class range (40+)";
+  return "below Third class range";
+}
+
+function laterYearsPhrase(years: 3 | 4): string {
+  return years === 3 ? "Years 2 and 3" : "Years 2 to 4";
+}
+
+function laterYearsShort(years: 3 | 4): string {
+  return years === 3 ? "Years 2–3" : "Years 2–4";
+}
+
+function statusSentence(
+  selected: TargetResult | undefined,
+  analysis: ReturnType<typeof analyse>,
+  schemeYears: 3 | 4,
+): string | null {
+  if (!selected) return null;
+  const laterEntered = Math.max(
+    0,
+    analysis.known.length - (analysis.fya != null ? 2 : 0),
+  );
+  const onlyYear1 = analysis.fya != null && laterEntered === 0;
+
+  if (onlyYear1) {
+    return `Your Year 1 average is in ${fyaBandCopy(analysis.fya!)}. ${laterYearsPhrase(schemeYears)} decide most of your degree.`;
+  }
+
+  if (selected.status === "out_of_reach") {
+    return `A ${shortTargetLabel(selected.cls)} is out of reach with the scores you have left.`;
+  }
+
+  if (selected.status === "secured") {
+    return `You've already got enough marks for a ${shortTargetLabel(selected.cls)}, subject to fail penalties.`;
+  }
+
+  if (selected.routeAggAverage != null && analysis.remaining > 0) {
+    return `To keep a ${shortTargetLabel(selected.cls)} in reach, you need about ${Math.round(selected.routeAggAverage)} in your remaining marks.`;
+  }
+
+  if (analysis.known.length === 0) {
+    return null;
+  }
+
   return null;
-}
-
-/** Official-style mark wording, e.g. "10 first-class marks" / "10 marks of 60+". */
-function marksAtThreshold(n: number, t: TargetResult): string {
-  const noun = n === 1 ? "mark" : "marks";
-  if (t.cls === "First") return `${n} first-class ${noun}`;
-  return `${n} ${noun} of ${t.threshold}+`;
-}
-
-function buildAimOptions(
-  t: TargetResult,
-  remaining: number,
-): { label?: string; headline: string; detail?: string }[] {
-  const options: { label?: string; headline: string; detail?: string }[] = [];
-
-  // Honours: mirror Calendar wording (3-year First = 10, or 9/8 + aggregate 1180;
-  // 4-year First = 14, or 13/12 + aggregate 1700; same shape for 2:1 / 2:2).
-  if (
-    t.marksNeeded != null &&
-    t.minMarks != null &&
-    t.aggregate != null &&
-    (t.cls === "First" || t.cls === "2:1" || t.cls === "2:2")
-  ) {
-    const have =
-      t.routeMarks != null
-        ? t.marksNeeded - t.routeMarks
-        : t.status === "secured"
-          ? t.marksNeeded
-          : null;
-
-    let detailA: string | undefined;
-    if (t.routeMarks == null) {
-      detailA = "Not enough scores left for this route.";
-    } else if (t.routeMarks === 0) {
-      detailA = "You've hit this mark count.";
-    } else if (have != null) {
-      detailA = `You have ${have} so far · need ${t.routeMarks} more (${remaining} still to enter).`;
-    }
-
-    options.push({
-      label: "Option A",
-      headline: marksAtThreshold(t.marksNeeded, t),
-      detail: detailA,
-    });
-
-    const hi = t.minMarks + 1;
-    const lo = t.minMarks;
-    let detailB: string | undefined;
-    if (t.routeAggMarks == null) {
-      detailB = "Not enough scores left for this route.";
-    } else if (t.routeAggMarks === 0) {
-      detailB = `Keep the running total at ${t.aggregate}+ across all scores.`;
-    } else {
-      detailB = `You still need ${t.routeAggMarks} more at ${t.threshold}+, and a running total of at least ${t.aggregate}.`;
-    }
-
-    options.push({
-      label: "Option B",
-      headline:
-        t.cls === "First"
-          ? `${hi} or ${lo} first-class marks, and an aggregate of at least ${t.aggregate}`
-          : `${hi} or ${lo} marks of ${t.threshold}+, and an aggregate of at least ${t.aggregate}`,
-      detail: detailB,
-    });
-
-    return options;
-  }
-
-  if (t.routeMarks != null && t.routeMarks > 0) {
-    options.push({
-      headline: `Need ${t.routeMarks} more mark${t.routeMarks === 1 ? "" : "s"} of ${t.threshold}+`,
-      detail:
-        remaining > 0
-          ? `${remaining} score${remaining === 1 ? "" : "s"} still to enter`
-          : undefined,
-    });
-  }
-
-  if (t.routeMarks === 0 && options.length === 0) {
-    options.push({
-      headline: "You've hit the mark count",
-      detail: "Keep an eye on your running total as the rest come in.",
-    });
-  }
-
-  if (!options.length && t.note) {
-    options.push({ headline: t.note });
-  }
-
-  return options;
-}
-
-function AimRoutes({
-  t,
-  remaining,
-  showIntro = false,
-}: {
-  t: TargetResult;
-  remaining: number;
-  showIntro?: boolean;
-}) {
-  const options = buildAimOptions(t, remaining);
-  if (!options.length) {
-    return (
-      <p className="text-sm leading-relaxed text-muted">
-        Enter scores to see what you need.
-      </p>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {showIntro ? (
-        <p className="text-sm leading-relaxed text-night">
-          To get a {targetLabel(t.cls)} you could:
-        </p>
-      ) : null}
-      <div
-        className={cn(
-          "grid gap-4",
-          options.length > 1 ? "sm:grid-cols-2 sm:gap-6" : null,
-        )}
-      >
-        {options.map((opt, i) => (
-          <AimOption key={opt.label ?? `aim-${i}`} {...opt} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function statusChipClass(status: TargetResult["status"]) {
-  if (status === "secured") {
-    return "border-status-plan-border bg-status-plan-bg text-status-plan-text";
-  }
-  if (status === "out_of_reach") {
-    return "border-status-check-border bg-status-check-bg text-status-check-text";
-  }
-  return "border-line bg-lilac text-indigo";
 }
 
 export function GradesPanel({
   plan,
   byCode,
+  onOpenDegreePlan,
 }: {
   plan: Plan;
   byCode: Map<string, IndexEntry>;
+  onOpenDegreePlan?: () => void;
 }) {
   const grades = useGrades();
   const [extraCode, setExtraCode] = useState("");
@@ -297,9 +197,6 @@ export function GradesPanel({
     { code: string; year: number; units: number }[]
   >([]);
   const [target, setTarget] = useState<TargetClass>("First");
-  const [routesOpen, setRoutesOpen] = useState(false);
-  const routesTitleId = useId();
-  const routesCloseRef = useRef<HTMLButtonElement>(null);
 
   const scheme = schemeForYears(plan.years);
 
@@ -324,374 +221,382 @@ export function GradesPanel({
 
   const analysis = useMemo(() => analyse(scheme, courses), [scheme, courses]);
   const selected =
-    analysis.targets.find((t) => t.cls === target) ?? analysis.targets[0];
-  const selectedNote = selected ? targetStatusNote(selected) : null;
-  const aimOptions = selected
-    ? buildAimOptions(selected, analysis.remaining)
-    : [];
-  const canShowRoutes =
-    !analysis.final && !!selected && !selectedNote && aimOptions.length > 0;
+    analysis.targets.find((t) => t.cls === target) ??
+    analysis.targets.find((t) => TARGET_OPTIONS.includes(t.cls)) ??
+    analysis.targets[0];
 
-  useEffect(() => {
-    if (!canShowRoutes && routesOpen) setRoutesOpen(false);
-  }, [canShowRoutes, routesOpen]);
-
-  useEffect(() => {
-    if (!routesOpen) return;
-    routesCloseRef.current?.focus();
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setRoutesOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [routesOpen]);
+  const totalMarks = scheme.laterMarks + 2;
+  const filled = analysis.known.length;
+  const laterEntered = Math.max(0, filled - (analysis.fya != null ? 2 : 0));
+  const laterPlanned = courses
+    .filter((c) => c.year >= 2)
+    .reduce((n, c) => n + marksFor(c.units), 0);
+  const planIncomplete = laterPlanned < scheme.laterMarks;
+  const pill = selected ? displayStatus(selected) : "possible";
+  const sentence = statusSentence(selected, analysis, scheme.years);
+  const otherWarnings = analysis.warnings.filter(
+    (w) => !w.startsWith("Years 2+ have"),
+  );
+  const pct = totalMarks > 0 ? Math.min(100, Math.round((filled / totalMarks) * 100)) : 0;
 
   const years = Array.from({ length: plan.years }, (_, i) => i + 1);
+  const y1Pool = yearPoolCount(courses, 1);
+  const targetName = selected
+    ? shortTargetLabel(selected.cls)
+    : shortTargetLabel(target);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-[var(--radius)] border border-line bg-surface p-4 sm:p-6">
-        <div className="flex flex-col gap-4">
-          <div>
-            <h2 className="font-display text-xl text-night">Grade tracker</h2>
-            <p className="mt-1 text-sm text-muted">
-              Your Degree Plan courses fill this list. Full unit = 2 marks · half
-              unit = 1 · Year 1 average counted twice.{" "}
-              <a
-                href={scheme.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-violet underline underline-offset-2 hover:text-indigo"
-              >
-                Official scheme PDF
-              </a>
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span id="grade-target-lead" className="text-sm font-medium text-night">
-              Aim for
-            </span>
-            <TargetClassSegment
-              value={target}
-              onChange={setTarget}
-              labelledBy="grade-target-lead"
-            />
-          </div>
-        </div>
-
-        <div
-          className={cn(
-            "mt-5 space-y-5 rounded-[var(--radius-inner)] border border-line bg-surface p-4 sm:p-5",
-            selected?.status === "out_of_reach" && "note-needs-checking",
-            selected?.status === "secured" && "border-status-plan-border bg-status-plan-bg",
-          )}
-          aria-live="polite"
-        >
-          {analysis.final ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-display text-2xl tracking-tight text-night">
-                  {targetLabel(analysis.final.cls)}
-                </p>
-                <span className="inline-flex min-h-8 items-center rounded-full border border-line bg-lilac px-3 text-xs font-semibold text-indigo">
-                  Final result
-                </span>
-              </div>
-              <p className="text-sm text-muted">
-                Based on all {scheme.laterMarks + 2} scores for a {scheme.years}-year degree
-                (running total{" "}
-                <span className="font-data tabular text-night">
-                  {analysis.final.aggregate}
-                </span>
-                ).
+    <div className="flex flex-col gap-3">
+      <section className="rounded-[var(--radius)] border border-line bg-surface p-3 sm:p-4">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold tracking-tight text-night sm:text-xl">
+                Grade tracker
+              </h2>
+              <p className="mt-0.5 max-w-prose text-sm leading-snug text-muted">
+                Enter marks as results land. Degree Plan courses appear here
+                automatically.
               </p>
-              {selected && selected.cls !== analysis.final.cls && (
-                <p className="text-sm text-muted">
-                  Checking {targetLabel(selected.cls)}: {statusLabel(selected.status)}.
-                  {selected.note ? ` ${selected.note}` : null}
-                </p>
-              )}
             </div>
-          ) : (
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-display text-2xl tracking-tight text-night">
-                  {targetLabel(target)}
-                </p>
-                {selected && (
-                  <span
-                    className={cn(
-                      "inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold",
-                      statusChipClass(selected.status),
-                    )}
-                  >
-                    {statusLabel(selected.status)}
-                  </span>
-                )}
-              </div>
-
-              {analysis.known.length > 0 ? (
-                <p className="text-sm leading-relaxed text-muted">
-                  Average so far{" "}
-                  <span className="font-data tabular font-semibold text-night">
-                    {analysis.average!.toFixed(1)}
-                  </span>
-                  {analysis.projected
-                    ? `, on pace for a ${targetLabel(analysis.projected)}.`
-                    : "."}
-                </p>
-              ) : (
-                <p className="text-sm leading-relaxed text-muted">
-                  Enter scores below to see how you're doing.
-                </p>
-              )}
-
-              {canShowRoutes ? (
-                <button
-                  type="button"
-                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-violet underline-offset-4 hover:text-indigo hover:underline"
-                  onClick={() => setRoutesOpen(true)}
-                >
-                  How to get a {targetLabel(selected.cls)}
-                </button>
-              ) : null}
-
-              {selectedNote ? (
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  {selectedNote}
-                </p>
-              ) : null}
+            <div className="w-full shrink-0 sm:max-w-md">
+              <span
+                id="grade-target-lead"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
+              >
+                Target class
+              </span>
+              <TargetClassSegment
+                value={target}
+                onChange={setTarget}
+                labelledBy="grade-target-lead"
+              />
             </div>
-          )}
+          </div>
 
-          {(() => {
-            const total = scheme.laterMarks + 2;
-            const filled = analysis.known.length;
-            const laterFilled = Math.max(0, filled - (analysis.fya != null ? 2 : 0));
-            const laterLeft = Math.max(0, scheme.laterMarks - laterFilled);
-            const pct = total > 0 ? Math.min(100, Math.round((filled / total) * 100)) : 0;
-            return (
-              <div className="space-y-3 border-t border-line pt-4">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <p className="text-xs font-medium text-muted">
-                      Progress · {scheme.years}-year degree
-                    </p>
-                    <p className="font-data text-sm tabular text-muted">
-                      <span className="font-semibold text-night">{filled}</span>
-                      {" / "}
-                      {total}
-                      <span aria-hidden className="mx-1.5">
-                        ·
-                      </span>
-                      {analysis.remaining === 0
-                        ? "All scores in"
-                        : `${analysis.remaining} still to enter`}
-                    </p>
-                  </div>
-                  <div
-                    className="unit-meter w-full"
-                    data-state={filled >= total ? "full" : undefined}
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={total}
-                    aria-valuenow={filled}
-                    aria-label={`Classification scores entered: ${filled} of ${total}`}
-                  >
-                    <span
-                      style={{ width: `${pct}%` }}
-                      className="motion-reduce:transition-none"
-                    />
-                  </div>
+          <div aria-live="polite">
+            {analysis.final ? (
+              <div className="grades-outcome">
+                <p className="font-data text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo">
+                  Final classification
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
+                  <p className="font-display text-3xl font-extrabold tracking-[-0.03em] text-night sm:text-4xl">
+                    {targetLabel(analysis.final.cls)}
+                  </p>
+                  <p className="text-sm text-muted">
+                    From all{" "}
+                    <span className="font-data tabular-nums text-night">
+                      {totalMarks}
+                    </span>{" "}
+                    marks · aggregate{" "}
+                    <span className="font-data tabular-nums text-night">
+                      {Math.round(analysis.final.aggregate)}
+                    </span>
+                  </p>
                 </div>
+              </div>
+            ) : (
+              <div className="grades-outcome">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-bold",
+                          statusPillClass(pill),
+                        )}
+                      >
+                        {displayStatusLabel(pill)}
+                      </span>
+                      <span className="text-sm text-muted">
+                        for a{" "}
+                        <span className="font-semibold text-night">{targetName}</span>
+                      </span>
+                    </div>
+                    <p className="max-w-xl text-sm leading-snug text-text-2">
+                      {sentence ??
+                        "Enter scores below to see where you stand against your target."}
+                    </p>
+                  </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="min-w-0 rounded-[calc(var(--radius-inner)-4px)] border border-line bg-lilac-deep p-3">
-                    <p className="text-xs font-medium text-muted">Year 1 average</p>
+                  <div className="shrink-0 sm:text-right">
+                    <p className="font-data text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo">
+                      Year 1 average
+                    </p>
                     <p
                       className={cn(
-                        "mt-1.5 font-data text-xl tabular font-semibold leading-none",
+                        "mt-0.5 font-display text-4xl font-extrabold leading-none tracking-[-0.03em] tabular-nums sm:text-5xl",
                         analysis.fya != null ? "text-night" : "text-muted",
                       )}
                     >
-                      {analysis.fya != null ? analysis.fya : "Not yet"}
+                      {analysis.fya != null ? Math.round(analysis.fya) : "—"}
                     </p>
-                    <p className="mt-2 text-sm leading-snug text-muted">
+                    <p className="mt-1.5 text-xs text-muted">
                       {analysis.fya != null
-                        ? `Best 6 of Year 1, counted twice (2 of ${total}).`
-                        : `Best 6 of Year 1, counted twice (2 of ${total}). Enter Year 1 scores to unlock.`}
-                    </p>
-                  </div>
-                  <div className="min-w-0 rounded-[calc(var(--radius-inner)-4px)] border border-line bg-lilac-deep p-3">
-                    <p className="text-xs font-medium text-muted">
-                      Scores from Years 2 to {scheme.years}
-                    </p>
-                    <p className="mt-1.5 font-data text-xl tabular font-semibold leading-none text-night">
-                      {laterFilled}
-                      <span className="text-sm font-medium text-muted">
-                        {" "}
-                        / {scheme.laterMarks}
-                      </span>
-                    </p>
-                    <p className="mt-2 text-sm leading-snug text-muted">
-                      {laterLeft === 0
-                        ? "All later-year scores entered."
-                        : `${laterLeft} left. Full unit = 2 scores.`}
+                        ? `Best 6 of ${Math.max(y1Pool, 6)} · counts as 2 marks`
+                        : "Need Year 1 marks to unlock"}
                     </p>
                   </div>
                 </div>
+
+                <div className="mt-3 space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3 text-xs text-muted">
+                    <span>
+                      <span className="font-data tabular-nums text-night">
+                        {filled}
+                      </span>{" "}
+                      of{" "}
+                      <span className="font-data tabular-nums text-night">
+                        {totalMarks}
+                      </span>{" "}
+                      classification marks
+                    </span>
+                    <span className="font-data tabular-nums text-indigo">{pct}%</span>
+                  </div>
+                  <div
+                    className="grades-progress-track"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={totalMarks}
+                    aria-valuenow={filled}
+                    aria-label={`Classification marks entered: ${filled} of ${totalMarks}`}
+                  >
+                    <span
+                      className="grades-progress-fill motion-reduce:transition-none"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
               </div>
-            );
-          })()}
+            )}
+          </div>
 
+          {!analysis.final ? (
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grades-fact-later rounded-[var(--radius-inner)] px-3 py-2.5">
+                <dt className="text-xs font-medium opacity-80">
+                  {laterYearsShort(scheme.years)}
+                </dt>
+                <dd className="mt-0.5 font-data text-base font-bold tabular-nums">
+                  {laterEntered}
+                  <span className="font-medium opacity-70">
+                    {" "}
+                    / {scheme.laterMarks}
+                  </span>
+                </dd>
+              </div>
+              <div className="grades-fact-entered rounded-[var(--radius-inner)] px-3 py-2.5">
+                <dt className="text-xs font-medium opacity-80">Entered overall</dt>
+                <dd className="mt-0.5 font-data text-base font-bold tabular-nums">
+                  {filled}
+                  <span className="font-medium opacity-70"> / {totalMarks}</span>
+                </dd>
+              </div>
+              <div className="grades-fact-needed col-span-2 rounded-[var(--radius-inner)] px-3 py-2.5 sm:col-span-1">
+                <dt className="text-xs font-medium opacity-80">Still needed</dt>
+                <dd className="mt-0.5 font-data text-base font-bold tabular-nums">
+                  {analysis.remaining}
+                  <span className="ml-1 font-sans text-sm font-normal opacity-70">
+                    marks
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+
+          {planIncomplete ? (
+            <p className="text-sm leading-relaxed text-muted">
+              Degree Plan covers{" "}
+              <span className="tabular-nums text-text-2">{laterPlanned}</span> of{" "}
+              <span className="tabular-nums text-text-2">{scheme.laterMarks}</span>{" "}
+              {laterYearsShort(scheme.years)} marks.
+              {onOpenDegreePlan ? (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="font-semibold text-violet underline underline-offset-2 hover:text-indigo"
+                    onClick={onOpenDegreePlan}
+                  >
+                    Open Degree Plan
+                  </button>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-violet marker:content-none hover:text-indigo [&::-webkit-details-marker]:hidden">
+              <ChevronRight
+                className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                aria-hidden
+              />
+              How LSE works out your degree class
+            </summary>
+            <div className="mt-2 space-y-3 pb-1 text-sm leading-relaxed text-muted">
+              <p>
+                <span className="tabular-nums text-night">{totalMarks}</span> marks in
+                total. Your Year 1 average (best 6 marks) counts twice. In{" "}
+                {laterYearsShort(scheme.years)}, each full unit counts twice and each
+                half unit once.
+              </p>
+              <p>
+                <a
+                  href={scheme.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-violet underline underline-offset-2 hover:text-indigo"
+                >
+                  Official scheme PDF
+                </a>
+              </p>
+            </div>
+          </details>
+
+          {otherWarnings.length > 0 ? (
+            <ul className="space-y-1.5 text-sm leading-snug text-muted">
+              {otherWarnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
-
-        {analysis.warnings.length > 0 && (
-          <ul className="mt-3 space-y-1.5 text-sm leading-snug text-muted">
-            {analysis.warnings.map((w) => (
-              <li key={w} className="pl-0">
-                {w}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      </section>
 
       {courses.length === 0 ? (
-        <p className="rounded-[var(--radius)] border border-dashed border-line p-6 text-center text-sm text-muted">
+        <p className="rounded-[var(--radius)] border border-dashed border-line bg-surface p-5 text-center text-sm text-muted">
           Nothing here yet. Add courses in Degree Plan and they show up here on
           their own. Or type a code below to track a mark.
         </p>
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-2.5">
           {years.map((y) => {
             const rows = courses
               .filter((c) => c.year === y)
               .sort((a, b) => a.code.localeCompare(b.code));
+            const yearEntered = rows.filter((c) => c.mark != null).length;
             return (
               <section
                 key={y}
-                className="overflow-x-auto rounded-[var(--radius)] border border-line bg-surface"
+                className="overflow-hidden rounded-[var(--radius)] border border-line bg-surface"
               >
-                <div className="flex flex-col gap-1 border-b border-line bg-lilac-deep px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
-                  <h3 className="font-display text-base text-night">Year {y}</h3>
-                  {y === 1 ? (
-                    <p className="text-sm text-muted">
-                      {analysis.fya != null ? (
-                        <>
-                          Year 1 average{" "}
-                          <span className="font-data tabular font-semibold text-night">
-                            {analysis.fya}
-                          </span>
-                          {" "}
-                          (best 6 of 9, counted twice). That is{" "}
-                          <span className="font-semibold text-night">2 of {scheme.laterMarks + 2}</span>{" "}
-                          scores overall.
-                        </>
-                      ) : (
-                        <>
-                          Average the best 6 of your 9 Year 1 scores and count that
-                          twice. It makes up 2 of {scheme.laterMarks + 2} scores
-                          overall.
-                        </>
-                      )}
-                    </p>
-                  ) : null}
+                <div className="flex items-center justify-between gap-3 border-b border-line bg-lilac-deep px-3 py-2 sm:px-4">
+                  <h3 className="font-display text-base font-bold tracking-tight text-night">
+                    {y === 1 && analysis.fya != null ? (
+                      <>
+                        Year 1
+                        <span className="ml-2 font-data text-sm font-semibold text-indigo tabular-nums">
+                          avg {Math.round(analysis.fya)}
+                        </span>
+                      </>
+                    ) : (
+                      <>Year {y}</>
+                    )}
+                  </h3>
+                  <p className="shrink-0 font-data text-xs tabular-nums text-muted">
+                    {yearEntered}/{rows.length} scored
+                  </p>
                 </div>
                 {rows.length === 0 ? (
-                  <p className="px-3 py-4 text-sm text-muted">No courses planned for this year.</p>
+                  <p className="px-3 py-3 text-sm text-muted sm:px-4">
+                    No courses planned for this year.
+                  </p>
                 ) : (
-                  <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
-                    <colgroup>
-                      <col className="w-[6.5rem]" />
-                      <col />
-                      <col className="w-[5.5rem]" />
-                      <col className="w-[6.5rem]" />
-                      <col className="w-[7.5rem]" />
-                    </colgroup>
-                    <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                      <tr>
-                        <th className="px-3 py-2.5 font-semibold">Code</th>
-                        <th className="px-3 py-2.5 font-semibold">Course</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Units</th>
-                        <th
-                          className="px-3 py-2.5 text-right font-semibold"
-                          title={
-                            y === 1
-                              ? "Weight in the Year 1 average pool (not a direct share of the final 18 marks)"
-                              : "How many classification marks this course contributes (full unit = 2, half = 1)"
-                          }
-                        >
-                          {y === 1 ? "Avg weight" : "Marks"}
-                        </th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Your score</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((c) => {
-                        const entry = byCode.get(c.code);
-                        const classMarks = marksFor(c.units);
-                        const usedInFya =
-                          y === 1 && analysis.fyaMarks
-                            ? analysis.fyaMarks.some((m) => m.code === c.code && m.used)
-                            : null;
-                        return (
-                          <tr key={`${c.year}-${c.code}`} className="border-b border-line last:border-0">
-                            <td className="px-3 py-2.5 align-middle">
-                              <span className="chip-code px-1.5 py-0.5 text-xs tabular">
-                                {c.code}
-                              </span>
-                            </td>
-                            <td className="truncate px-3 py-2.5 align-middle text-muted">
-                              {entry?.title ?? "-"}
-                              {usedInFya === false ? (
-                                <span className="ml-2 text-xs text-muted">(not in best 6)</span>
-                              ) : null}
-                            </td>
-                            <td className="px-3 py-2.5 text-right align-middle tabular text-muted">
-                              {unitLabel(c.units)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right align-middle tabular text-muted">
-                              {classMarks || "-"}
-                            </td>
-                            <td className="px-3 py-2.5 text-right align-middle">
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                max={100}
-                                step={0.5}
-                                className={cn(
-                                  "field-input ml-auto w-full max-w-[6.5rem] text-right tabular",
-                                  c.mark != null && c.mark >= 70 && "border-status-plan-border",
-                                  c.mark != null && c.mark < 40 && "border-danger",
-                                )}
-                                aria-label={`Mark for ${c.code}`}
-                                placeholder="-"
-                                value={c.mark ?? ""}
-                                disabled={classMarks === 0}
-                                onChange={(e) => {
-                                  const parsed = parseMarkInput(e.target.value);
-                                  if (e.target.value.trim() === "") {
-                                    gradeActions.set(c.code, null);
-                                    return;
-                                  }
-                                  if (parsed == null) return;
-                                  gradeActions.set(c.code, parsed);
-                                }}
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <div className="overflow-x-auto">
+                    <table className="grades-year-table w-full min-w-[36rem] table-fixed text-left text-sm">
+                      <colgroup>
+                        <col className="w-[6.25rem]" />
+                        <col />
+                        <col className="w-[4.5rem]" />
+                        <col className="w-[4.5rem]" />
+                        <col className="w-[5.25rem]" />
+                      </colgroup>
+                      <thead>
+                        <tr className="border-b border-line text-xs font-semibold text-muted">
+                          <th className="px-3 py-2 font-semibold sm:px-4">Code</th>
+                          <th className="px-3 py-2 font-semibold">Course</th>
+                          <th className="px-3 py-2 text-right font-semibold">
+                            Units
+                          </th>
+                          <th
+                            className="px-3 py-2 text-right font-semibold"
+                            title={
+                              y === 1
+                                ? "Weight in the Year 1 average pool"
+                                : "Classification marks (full unit = 2, half = 1)"
+                            }
+                          >
+                            {y === 1 ? "Weight" : "Marks"}
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold sm:px-4">
+                            Score
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((c) => {
+                          const entry = byCode.get(c.code);
+                          const classMarks = marksFor(c.units);
+                          const usedInFya =
+                            y === 1 && analysis.fyaMarks
+                              ? analysis.fyaMarks.some(
+                                  (m) => m.code === c.code && m.used,
+                                )
+                              : null;
+                          return (
+                            <tr
+                              key={`${c.year}-${c.code}`}
+                              className="border-b border-line last:border-0"
+                            >
+                              <td className="px-3 py-1.5 align-middle sm:px-4">
+                                <span className="chip-code px-1.5 py-0.5 text-xs tabular">
+                                  {c.code}
+                                </span>
+                              </td>
+                              <td className="truncate px-3 py-1.5 align-middle text-text-2">
+                                {entry?.title ?? "—"}
+                                {usedInFya === false ? (
+                                  <span className="ml-2 text-xs text-muted">
+                                    not in best 6
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td className="px-3 py-1.5 text-right align-middle tabular-nums text-muted">
+                                {unitLabel(c.units)}
+                              </td>
+                              <td className="px-3 py-1.5 text-right align-middle font-data tabular-nums text-muted">
+                                {classMarks || "—"}
+                              </td>
+                              <td className="px-3 py-1.5 text-right align-middle sm:px-4">
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={0}
+                                  max={100}
+                                  step={0.5}
+                                  className="mark-input"
+                                  aria-label={`Mark for ${c.code}`}
+                                  placeholder="—"
+                                  value={c.mark ?? ""}
+                                  disabled={classMarks === 0}
+                                  onChange={(e) => {
+                                    const parsed = parseMarkInput(e.target.value);
+                                    if (e.target.value.trim() === "") {
+                                      gradeActions.set(c.code, null);
+                                      return;
+                                    }
+                                    if (parsed == null) return;
+                                    gradeActions.set(c.code, parsed);
+                                  }}
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </section>
             );
@@ -767,60 +672,6 @@ export function GradesPanel({
           </div>
         </div>
       </form>
-
-      {routesOpen && selected && canShowRoutes ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
-          role="presentation"
-        >
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/40"
-            aria-label="Close dialog"
-            onClick={() => setRoutesOpen(false)}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={routesTitleId}
-            className="relative z-10 max-h-[min(85vh,40rem)] w-full max-w-lg overflow-y-auto rounded-[var(--radius)] border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(27,22,64,0.07)] sm:p-6"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h2
-                id={routesTitleId}
-                className="font-display text-lg font-bold text-night"
-              >
-                How to get a {targetLabel(selected.cls)}
-              </h2>
-              <button
-                ref={routesCloseRef}
-                type="button"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted hover:bg-lilac hover:text-night"
-                aria-label="Close"
-                onClick={() => setRoutesOpen(false)}
-              >
-                <X className="size-5" aria-hidden />
-              </button>
-            </div>
-            <p className="mt-2 text-sm text-muted">
-              From the LSE Calendar classification rules for a {scheme.years}-year
-              BA/BSc. Either route counts.
-            </p>
-            <div className="mt-4">
-              <AimRoutes t={selected} remaining={analysis.remaining} />
-            </div>
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                className="btn-ghost min-h-12 px-5"
-                onClick={() => setRoutesOpen(false)}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
