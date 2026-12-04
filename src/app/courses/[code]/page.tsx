@@ -9,7 +9,13 @@ import { Reviews } from "@/components/Reviews";
 import { isValidCourseCode } from "@/lib/async";
 import { canonicalCode } from "@/lib/courseAliases";
 import { getCourseCodes } from "@/lib/data";
-import { isNonCreditUnits, termChipClass, termLabel, unitLabel } from "@/lib/labels";
+import {
+  isNonCreditUnits,
+  previousSessionLabel,
+  termChipClass,
+  termLabel,
+  unitLabel,
+} from "@/lib/labels";
 import { isMeaningfulListText } from "@/lib/listText";
 import { isLSE100Variant } from "@/lib/plannerLogic";
 import type { Course } from "@/lib/types";
@@ -261,13 +267,21 @@ export default async function CoursePage({
           </div>
           {(course.stats?.totalStudentsPrevYear || course.stats?.capped) && (
             <div className="rounded-[var(--radius)] border border-line bg-surface p-4 text-sm">
-              <h2 className="font-display text-lg text-night">Last year</h2>
+              <h2 className="font-display text-lg text-night">
+                <span className="font-data tabular-nums">
+                  {previousSessionLabel(course.session) ?? "Previous session"}
+                </span>
+              </h2>
               <ul className="mt-2 space-y-1 text-muted">
                 {course.stats.totalStudentsPrevYear != null && (
-                  <li className="tabular">Students: {course.stats.totalStudentsPrevYear}</li>
+                  <li className="tabular">
+                    Students: {course.stats.totalStudentsPrevYear}
+                  </li>
                 )}
                 {course.stats.avgClassSizePrevYear != null && (
-                  <li className="tabular">Avg class: {course.stats.avgClassSizePrevYear}</li>
+                  <li className="tabular">
+                    Avg class: {course.stats.avgClassSizePrevYear}
+                  </li>
                 )}
                 {course.stats.capped && <li>Capped: {course.stats.capped}</li>}
               </ul>

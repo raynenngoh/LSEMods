@@ -57,3 +57,18 @@ export function colorForCode(code: string): string {
   const hue = h % 360;
   return `hsl(${hue} 45% 42%)`;
 }
+
+/**
+ * Calendar key facts quote the previous session (e.g. "Total students 2025/26"
+ * on a 2026/27 guide). Derive that label from the course session string.
+ */
+export function previousSessionLabel(session: string | null | undefined): string | null {
+  if (!session) return null;
+  const m = session.trim().match(/^(\d{4})\s*[/\-–]\s*(\d{2}|\d{4})$/);
+  if (!m) return null;
+  const start = Number(m[1]);
+  if (!Number.isFinite(start)) return null;
+  const prevStart = start - 1;
+  const prevEnd = String(start).slice(-2);
+  return `${prevStart}/${prevEnd}`;
+}
