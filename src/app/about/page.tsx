@@ -28,10 +28,7 @@ export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-36 lg:pb-8">
       <header className="band-grid rounded-[var(--radius)] px-5 py-9 text-white sm:px-8">
-        <p className="inline-flex min-h-8 items-center rounded-full border border-marigold/40 bg-marigold px-3 text-xs font-bold text-night">
-          Unofficial student project
-        </p>
-        <h1 className="mt-4 font-display text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">
+        <h1 className="font-display text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">
           About LSEmods
         </h1>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">

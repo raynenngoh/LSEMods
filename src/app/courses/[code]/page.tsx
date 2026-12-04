@@ -268,8 +268,9 @@ export default async function CoursePage({
           {(course.stats?.totalStudentsPrevYear || course.stats?.capped) && (
             <div className="rounded-[var(--radius)] border border-line bg-surface p-4 text-sm">
               <h2 className="font-display text-lg text-night">
+                Intake of{" "}
                 <span className="font-data tabular-nums">
-                  {previousSessionLabel(course.session) ?? "Previous session"}
+                  {previousSessionLabel(course.session) ?? "previous session"}
                 </span>
               </h2>
               <ul className="mt-2 space-y-1 text-muted">
