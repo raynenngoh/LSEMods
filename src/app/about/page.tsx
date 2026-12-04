@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, Github, MessageSquare, Shield } from "lucide-react";
+import { BookOpen, ExternalLink, MessageSquare, Shield } from "lucide-react";
 
 export const metadata = { title: "About" };
 
@@ -100,7 +100,7 @@ export default function AboutPage() {
           target="_blank"
           rel="noreferrer"
         >
-          <Github className="size-4" aria-hidden strokeWidth={2} />
+          <ExternalLink className="size-4" aria-hidden strokeWidth={2} />
           lyon-9498/LSEMods
         </a>
       </section>

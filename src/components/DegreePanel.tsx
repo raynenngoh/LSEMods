@@ -1129,7 +1129,6 @@ function PickerList({
     setExpanded(false);
     setQuery("");
     setShowHidden(false);
-    setShowExceptional(false);
   }, [done]);
 
   const chosen =
